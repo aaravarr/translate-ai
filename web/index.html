@@ -91,6 +91,18 @@
                 <div id="apiKeyHint" class="hint"></div>
             </div>
             <div id="configError" class="parse-error" hidden></div>
+
+            <div id="updateSection" class="update-section" hidden>
+                <div class="update-head">
+                    <div>
+                        <div class="update-title">Application Updates</div>
+                        <div id="versionText" class="hint"></div>
+                    </div>
+                    <button type="button" id="checkUpdateBtn" class="btn btn-secondary btn-compact">Check for Updates</button>
+                </div>
+                <div id="updateMessage" class="hint update-message" hidden></div>
+                <button type="button" id="applyUpdateBtn" class="btn btn-primary btn-compact" hidden>Update &amp; Restart</button>
+            </div>
         </div>
         <div class="modal-foot">
             <button type="button" id="configCancel" class="btn btn-secondary">Cancel</button>

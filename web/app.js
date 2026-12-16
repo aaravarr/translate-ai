@@ -456,6 +456,11 @@ const baseUrlInput = document.getElementById('baseUrlInput');
 const apiKeyInput = document.getElementById('apiKeyInput');
 const apiKeyHint = document.getElementById('apiKeyHint');
 const configErrorEl = document.getElementById('configError');
+const updateSection = document.getElementById('updateSection');
+const versionText = document.getElementById('versionText');
+const checkUpdateBtn = document.getElementById('checkUpdateBtn');
+const updateMessageEl = document.getElementById('updateMessage');
+const applyUpdateBtn = document.getElementById('applyUpdateBtn');
 
 function showConfigError(message) {
     configErrorEl.textContent = message || '';
@@ -476,6 +481,64 @@ async function requestConfig(url, options) {
     return data.body;
 }
 
+function showUpdateMessage(message, isError) {
+    updateMessageEl.textContent = message || '';
+    updateMessageEl.classList.toggle('error', !!isError);
+    updateMessageEl.hidden = !message;
+}
+
+function resetUpdateUi() {
+    showUpdateMessage('');
+    applyUpdateBtn.hidden = true;
+    applyUpdateBtn.disabled = false;
+    checkUpdateBtn.disabled = false;
+}
+
+async function loadVersionInfo() {
+    try {
+        const info = await requestConfig(apiBaseURL + '/version');
+        versionText.textContent = `Version ${info.version}`;
+        updateSection.hidden = !info.desktop;
+    } catch (e) {
+        updateSection.hidden = true;
+    }
+}
+
+async function checkForUpdates() {
+    checkUpdateBtn.disabled = true;
+    applyUpdateBtn.hidden = true;
+    showUpdateMessage('Checking for updates…');
+    try {
+        const result = await requestConfig(apiBaseURL + '/update/check');
+        if (result.has_update) {
+            showUpdateMessage(`New version ${result.latest_version} available (current ${result.current_version})`);
+            applyUpdateBtn.textContent = `Update to ${result.latest_version}`;
+            applyUpdateBtn.hidden = false;
+            applyUpdateBtn.disabled = false;
+        } else {
+            showUpdateMessage(`You're up to date (${result.current_version})`);
+        }
+    } catch (e) {
+        showUpdateMessage('⚠ ' + (e.message || String(e)), true);
+    } finally {
+        checkUpdateBtn.disabled = false;
+    }
+}
+
+async function applyUpdate() {
+    applyUpdateBtn.disabled = true;
+    checkUpdateBtn.disabled = true;
+    showUpdateMessage('Downloading and installing update…');
+    try {
+        await requestConfig(apiBaseURL + '/update/apply', {method: 'POST'});
+        showUpdateMessage('Update installed, restarting…');
+    } catch (e) {
+        showUpdateMessage('⚠ ' + (e.message || String(e)), true);
+        applyUpdateBtn.disabled = false;
+        checkUpdateBtn.disabled = false;
+    }
+}
+
 async function openConfigModal() {
     showConfigError('');
     baseUrlInput.value = '';
@@ -484,6 +547,9 @@ async function openConfigModal() {
     apiKeyHint.textContent = 'Loading configuration…';
     configSave.disabled = true;
     configModal.hidden = false;
+    resetUpdateUi();
+    updateSection.hidden = true;
+    loadVersionInfo();
 
     try {
         const cfg = await requestConfig(apiBaseURL + '/config');
@@ -534,6 +600,8 @@ async function saveConfig() {
 }
 
 configBtn.addEventListener('click', openConfigModal);
+checkUpdateBtn.addEventListener('click', checkForUpdates);
+applyUpdateBtn.addEventListener('click', applyUpdate);
 configClose.addEventListener('click', closeConfigModal);
 configCancel.addEventListener('click', closeConfigModal);
 configSave.addEventListener('click', saveConfig);

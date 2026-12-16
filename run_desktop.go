@@ -9,8 +9,13 @@ import (
 	"os"
 	"time"
 
+	"github.com/aaravarr/translate-ai/pkg/update"
 	webview "github.com/webview/webview_go"
 )
+
+func init() {
+	update.DesktopMode = true
+}
 
 func run(addr string) {
 	// 桌面模式默认使用随机本地端口，避免与命令行 web 模式端口冲突

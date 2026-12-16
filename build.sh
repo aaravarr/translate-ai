@@ -14,8 +14,10 @@ elif [ "${GOOS:-}" != "" ] && [ "${GOOS:-}" != "darwin" ]; then
   OUT="$ROOT/translate-ai-${GOOS}-${GOARCH:-amd64}"
 fi
 
-echo "==> 构建 Go 二进制 ($OUT)"
+VERSION="${VERSION:-dev}"
+
+echo "==> 构建 Go 二进制 ($OUT, version=$VERSION)"
 GOTOOLCHAIN="${GOTOOLCHAIN:-go1.23.6}" CGO_ENABLED=0 GOOS="${GOOS:-darwin}" GOARCH="${GOARCH:-arm64}" \
-  go build -trimpath -ldflags "-s -w" -o "$OUT" .
+  go build -trimpath -ldflags "-s -w -X github.com/aaravarr/translate-ai/pkg/version.Version=${VERSION}" -o "$OUT" .
 
 echo "==> 完成: $OUT"

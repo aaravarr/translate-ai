@@ -10,6 +10,8 @@ cd "$ROOT"
 OUT_DIR="$ROOT/dist"
 mkdir -p "$OUT_DIR"
 export GOTOOLCHAIN="${GOTOOLCHAIN:-go1.23.6}"
+VERSION="${VERSION:-dev}"
+VERSION_LDFLAG="-X github.com/aaravarr/translate-ai/pkg/version.Version=${VERSION}"
 
 UNAME="$(uname -s)"
 case "$UNAME" in
@@ -17,7 +19,7 @@ case "$UNAME" in
     APP="$OUT_DIR/Translate AI.app"
     rm -rf "$APP"
     mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-    CGO_ENABLED=1 go build -tags desktop -trimpath -ldflags "-s -w" -o "$APP/Contents/MacOS/Translate AI" .
+    CGO_ENABLED=1 go build -tags desktop -trimpath -ldflags "-s -w $VERSION_LDFLAG" -o "$APP/Contents/MacOS/Translate AI" .
     cp "$ROOT/desktop/Info.plist" "$APP/Contents/Info.plist"
 
     ICONSET="$(mktemp -d)/icon.iconset"
@@ -32,11 +34,11 @@ case "$UNAME" in
     echo "==> 完成: $APP"
     ;;
   MINGW* | MSYS* | CYGWIN*)
-    CGO_ENABLED=1 go build -tags desktop -trimpath -ldflags "-H windowsgui -s -w" -o "$OUT_DIR/Translate AI.exe" .
+    CGO_ENABLED=1 go build -tags desktop -trimpath -ldflags "-H windowsgui -s -w $VERSION_LDFLAG" -o "$OUT_DIR/Translate AI.exe" .
     echo "==> 完成: $OUT_DIR/Translate AI.exe"
     ;;
   Linux)
-    CGO_ENABLED=1 go build -tags desktop -trimpath -ldflags "-s -w" -o "$OUT_DIR/translate-ai" .
+    CGO_ENABLED=1 go build -tags desktop -trimpath -ldflags "-s -w $VERSION_LDFLAG" -o "$OUT_DIR/translate-ai" .
     echo "==> 完成: $OUT_DIR/translate-ai"
     ;;
   *)

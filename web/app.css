@@ -581,3 +581,40 @@ body {
     min-width: 88px;
     padding: 9px 16px;
 }
+
+.update-section {
+    border-top: 1px solid var(--border-soft);
+    margin-top: 4px;
+    padding-top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.update-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.update-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #1f2937;
+}
+
+.btn-compact {
+    width: auto;
+    padding: 8px 12px;
+    font-size: 13.5px;
+    border-radius: 9px;
+}
+
+.update-message {
+    margin: 0;
+}
+
+.update-message.error {
+    color: #dc2626;
+}

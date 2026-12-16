@@ -10,6 +10,10 @@ import (
 )
 
 func RegisterRouter(r *server.Hertz) {
+	r.GET("/api/version", handler.VersionInfo)
+	r.GET("/api/update/check", handler.CheckUpdate)
+	r.POST("/api/update/apply", handler.ApplyUpdate)
+
 	r.GET("/api/config", handler.GetConfig)
 	r.POST("/api/config", handler.UpdateConfig)
 
