@@ -53,7 +53,10 @@
         </div>
 
         <div class="field input-group">
-            <label for="document">Document content</label>
+            <div class="label-row">
+                <label for="document">Document content</label>
+                <span id="documentStats" class="hint document-stats">0 characters · 0 lines</span>
+            </div>
             <textarea id="document" placeholder="Document content" rows="10"></textarea>
         </div>
 
@@ -61,16 +64,24 @@
             <label for="names">Name Mapping</label>
             <input id="names" type="file"
                    accept="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
+            <div id="namesLoading" class="hint" hidden>Parsing name mapping…</div>
             <div id="nameMapping" class="chips"></div>
             <div id="parseError" class="parse-error" hidden></div>
         </div>
 
         <div class="actions">
-            <button id="translateBtn" class="btn btn-primary">Translate</button>
-            <button id="downloadBtn" class="btn btn-secondary" hidden>Download</button>
+            <div class="actions-hint">Tip: press ⌘/Ctrl + Enter in Prompt or Document to translate</div>
+            <button id="translateBtn" class="btn btn-primary">
+                <span class="btn-spinner" aria-hidden="true"></span>
+                <span id="translateBtnText">Translate</span>
+            </button>
+            <button id="downloadBtn" class="btn btn-secondary" hidden>
+                <span id="downloadBtnText">Download</span>
+            </button>
         </div>
     </section>
 
+    <div id="chaptersSummary" class="chapters-summary" hidden></div>
     <section id="chapters" class="chapters"></section>
 </div>
 
@@ -111,6 +122,7 @@
     </div>
 </div>
 
+<div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 <script src="/app.js"></script>
 </body>
 </html>
