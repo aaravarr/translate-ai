@@ -47,9 +47,9 @@ func loadInitial() *Config {
 	cfg := &Config{
 		SecretKey: "xM8v9n3xBQ&OY!Dc",
 		OpenAI: OpenAIConfig{
-			APIKey:  getEnvOrDefault("OPENAI_API_KEY", "sk-8HCEPYB2C20jJHL9F6072e9fA0Eb43B99b6434970522D8C1"),
-			BaseURL: getEnvOrDefault("OPENAI_BASE_URL", "https://api.gpt.ge/v1"),
-			Model:   getEnvOrDefault("OPENAI_MODEL", "gpt-4o-mini"),
+			APIKey:  strings.TrimSpace(os.Getenv("OPENAI_API_KEY")),
+			BaseURL: strings.TrimRight(strings.TrimSpace(os.Getenv("OPENAI_BASE_URL")), "/"),
+			Model:   getEnvOrDefault("OPENAI_MODEL", "gpt-6.1-terra"),
 		},
 	}
 

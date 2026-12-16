@@ -41,6 +41,7 @@ func run(addr string) {
 	}
 
 	w := webview.New(false)
+	installDesktopMenu()
 	defer w.Destroy()
 	w.SetTitle("Translate AI")
 	w.SetSize(1200, 860, webview.HintNone)

@@ -10,10 +10,12 @@ const modelSearch = document.getElementById('modelSearch');
 const modelList = document.getElementById('modelList');
 const modelCount = document.getElementById('modelCount');
 const modelRefresh = document.getElementById('modelRefresh');
+const modelRefreshText = document.getElementById('modelRefreshText');
 const modelHint = document.getElementById('modelHint');
 const documentEl = document.getElementById('document');
 const documentStatsEl = document.getElementById('documentStats');
 const namesEl = document.getElementById('names');
+const uploadZone = document.getElementById('uploadZone');
 const namesLoadingEl = document.getElementById('namesLoading');
 const nameMappingEl = document.getElementById('nameMapping');
 const parseErrorEl = document.getElementById('parseError');
@@ -24,6 +26,7 @@ const downloadBtnText = document.getElementById('downloadBtnText');
 const chaptersEl = document.getElementById('chapters');
 const chaptersSummaryEl = document.getElementById('chaptersSummary');
 const toastContainer = document.getElementById('toastContainer');
+const workspaceStatus = document.getElementById('workspaceStatus');
 
 let nameMapping = [];
 let translated = false;
@@ -37,6 +40,8 @@ let filteredModels = [];
 let modelError = '';
 let pickerOpen = false;
 let activeModelIndex = 0;
+let needsConfig = false;
+let isDesktop = false;
 
 function showToast(message, type = 'info', duration = 3000) {
     if (!message) return;
@@ -69,7 +74,9 @@ function updateModelDisplay() {
     modelValueEl.textContent = current || 'Select model';
     modelValueEl.classList.toggle('muted', !current);
 
-    if (modelError) {
+    if (needsConfig) {
+        modelHint.textContent = 'Set API Base URL and API key in Settings';
+    } else if (modelError) {
         modelHint.textContent = '⚠ ' + modelError;
     } else if (!current) {
         modelHint.textContent = 'Please choose a model';
@@ -101,7 +108,7 @@ function renderModelList() {
     if (!filteredModels.length) {
         const empty = document.createElement('div');
         empty.className = 'picker-empty';
-        empty.textContent = modelError ? modelError : models.length ? 'No matching models' : 'Loading models…';
+        empty.textContent = needsConfig ? 'Configure API settings first' : modelError ? modelError : models.length ? 'No matching models' : 'Loading models…';
         modelList.appendChild(empty);
         return;
     }
@@ -158,10 +165,31 @@ function pickModel(model) {
     closePicker();
 }
 
+async function loadConfigState() {
+    try {
+        const response = await fetch(apiBaseURL + '/config');
+        const data = await response.json();
+        if (data.code === 0 && data.body) {
+            needsConfig = !data.body.base_url || !data.body.has_api_key;
+        }
+    } catch (e) { /* keep previous state */ }
+    updateModelDisplay();
+}
+
 async function loadModels(announce = false) {
+    if (needsConfig) {
+        models = [];
+        modelError = '';
+        if (announce) {
+            showToast('Configure API Base URL and API key in Settings first', 'error');
+        }
+        updateModelDisplay();
+        if (pickerOpen) renderModelList();
+        return;
+    }
     modelRefresh.disabled = true;
-    const prevLabel = modelRefresh.textContent;
-    modelRefresh.textContent = 'Refreshing…';
+    const prevLabel = modelRefreshText.textContent;
+    modelRefreshText.textContent = 'Refreshing…';
     try {
         const response = await fetch(apiBaseURL + '/translate/models');
         const data = await response.json();
@@ -184,7 +212,7 @@ async function loadModels(announce = false) {
         }
     } finally {
         modelRefresh.disabled = false;
-        modelRefresh.textContent = prevLabel || '↻ Refresh';
+        modelRefreshText.textContent = prevLabel || 'Refresh';
         updateModelDisplay();
         if (pickerOpen) renderModelList();
     }
@@ -249,6 +277,7 @@ function setTranslatingAll(value) {
     translateBtnText.textContent = value ? 'Translating…' : 'Translate';
     chapters.forEach((_, idx) => updateChapter(idx));
     updateSummary();
+    updateWorkspaceStatus();
 }
 
 async function sse(url, data, onEvent) {
@@ -343,14 +372,101 @@ async function sse(url, data, onEvent) {
     dispatch();
 }
 
+const CHINESE_NUMBERS = {
+    '零': 0, '一': 1, '二': 2, '三': 3, '四': 4,
+    '五': 5, '六': 6, '七': 7, '八': 8, '九': 9,
+    '十': 10, '百': 100, '千': 1000, '万': 10000,
+};
+
+function parseChineseNumber(s) {
+    if (/^\d+$/.test(s)) return parseInt(s, 10);
+    let result = 0;
+    let temp = 0;
+    for (const ch of s) {
+        const num = CHINESE_NUMBERS[ch];
+        if (num === undefined) continue;
+        if (num >= 10) {
+            if (temp === 0) temp = 1;
+            result += temp * num;
+            temp = 0;
+        } else {
+            temp = num;
+        }
+    }
+    if (temp > 0) result += temp;
+    return result;
+}
+
+function parseChapterHeading(line) {
+    let m = line.match(/^第\s*([一二三四五六七八九十百千万零\d]+)\s*章\s*(.*)$/);
+    if (m) return {number: parseChineseNumber(m[1]), title: m[2].trim()};
+    m = line.match(/^(\d+)\.?\s*(.*)$/);
+    if (m) return {number: parseInt(m[1], 10), title: m[2].trim()};
+    m = line.match(/^([一二三四五六七八九十百千万零\d]+|\d+)\s(.*)$/);
+    if (m) return {number: parseChineseNumber(m[1]), title: m[2].trim()};
+    return null;
+}
+
+// 与后端 pkg/parser 的章节切分规则保持一致，仅用于实时分段预览和给结果卡片补标题/原文
+function parseChaptersPreview(text) {
+    const lines = text.split('\n');
+    const chapters = [];
+    let current = null;
+    for (const raw of lines) {
+        const line = raw.trim();
+        const heading = parseChapterHeading(line);
+        if (heading) {
+            if (current && current.text !== '') chapters.push(current);
+            current = {number: heading.number, title: heading.title, text: ''};
+        } else {
+            if (!current) current = {number: 0, title: '', text: ''};
+            if (current.text !== '') current.text += '\n\n';
+            current.text += line;
+        }
+    }
+    if (current && current.text !== '') chapters.push(current);
+    return chapters;
+}
+
+function updatePreview() {
+    if (translatingAll) return;
+    if (translated || translateID || chapters.some(c => c.translated_text)) {
+        translateID = undefined;
+        setTranslated(false);
+    }
+    const parsed = parseChaptersPreview(documentEl.value);
+    chapters = parsed.map((c, idx) => ({
+        number: c.number,
+        title: c.title,
+        text: c.text,
+        translated_text: '',
+        translating: false,
+        status: 'preview',
+        collapsed: idx !== 0,
+    }));
+    chapterEls = [];
+    renderChapters();
+    updateSummary();
+}
+
 function handlerEvent(event, data) {
     switch (event) {
         case 'split': {
             const splitRes = JSON.parse(data);
+            const previous = chapters;
             chapters = [];
             chapterEls = [];
             for (let i = 0; i < splitRes.chapter_count; i++) {
-                chapters.push({translated_text: '', translating: true, status: 'translating'});
+                const src = previous[i] || {};
+                chapters.push({
+                    number: src.number || 0,
+                    title: src.title || '',
+                    text: src.text || '',
+                    translated_text: '',
+                    translating: true,
+                    status: 'translating',
+                    collapsed: typeof src.collapsed === 'boolean' ? src.collapsed : i !== 0,
+                });
             }
             renderChapters();
             break;
@@ -393,15 +509,47 @@ function handlerEvent(event, data) {
 }
 
 function chapterTitle(chapter, idx) {
-    const number = chapter.number || idx;
+    const number = chapter.number || (idx + 1);
     const title = chapter.title || '';
     const dot = title.length ? '.' : '';
-    return `Chapter ${number} ${dot} ${title}`;
+    return `Chapter ${number}${dot} ${title}`.trim();
+}
+
+const ICON_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
+const ICON_REGEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3.9L3 9"/><path d="M3 4v5h5"/><path d="M4 13a8 8 0 0 0 14.9 3.9L21 15"/><path d="M21 20v-5h-5"/></svg>';
+
+function renderEmptyState() {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.innerHTML = '<div class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></svg></div><h3>No translation yet</h3><p>Paste text in the Source pane and press Translate.<br>Chapters stream in here as they finish.</p>';
+    chaptersEl.appendChild(empty);
+}
+
+function renderSkeleton() {
+    const wrap = document.createElement('div');
+    wrap.className = 'skeleton-list';
+    for (let i = 0; i < 3; i++) {
+        const card = document.createElement('div');
+        card.className = 'skeleton-card';
+        card.innerHTML = '<div class="skeleton-line w-40"></div><div class="skeleton-line w-90"></div><div class="skeleton-line w-70"></div>';
+        wrap.appendChild(card);
+    }
+    chaptersEl.appendChild(wrap);
 }
 
 function renderChapters() {
     chaptersEl.innerHTML = '';
     chapterEls = [];
+
+    if (!chapters.length) {
+        if (translatingAll) {
+            renderSkeleton();
+        } else {
+            renderEmptyState();
+        }
+        updateSummary();
+        return;
+    }
 
     chapters.forEach((chapter, idx) => {
         const el = document.createElement('div');
@@ -413,12 +561,22 @@ function renderChapters() {
         const titleWrap = document.createElement('div');
         titleWrap.className = 'chapter-heading';
 
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'chapter-toggle';
+        toggleBtn.setAttribute('aria-label', 'Toggle chapter content');
+        toggleBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+        toggleBtn.addEventListener('click', () => toggleChapter(idx));
+
         const titleEl = document.createElement('div');
         titleEl.className = 'chapter-title';
+        titleEl.title = 'Collapse or expand chapter';
+        titleEl.addEventListener('click', () => toggleChapter(idx));
 
         const badgeEl = document.createElement('span');
         badgeEl.className = 'chapter-status';
 
+        titleWrap.appendChild(toggleBtn);
         titleWrap.appendChild(titleEl);
         titleWrap.appendChild(badgeEl);
 
@@ -427,14 +585,16 @@ function renderChapters() {
 
         const copyBtn = document.createElement('button');
         copyBtn.type = 'button';
-        copyBtn.className = 'btn btn-small';
-        copyBtn.textContent = 'Copy';
+        copyBtn.className = 'chapter-action';
+        copyBtn.innerHTML = ICON_COPY + '<span>Copy</span>';
+        const copyBtnText = copyBtn.querySelector('span');
         copyBtn.addEventListener('click', () => copyChapter(idx, copyBtn));
 
         const regenBtn = document.createElement('button');
         regenBtn.type = 'button';
-        regenBtn.className = 'btn btn-small';
-        regenBtn.textContent = 'Regenerate';
+        regenBtn.className = 'chapter-action';
+        regenBtn.innerHTML = ICON_REGEN + '<span>Regenerate</span>';
+        const regenBtnText = regenBtn.querySelector('span');
         regenBtn.addEventListener('click', () => reTranslateDocument(idx));
 
         actions.appendChild(copyBtn);
@@ -466,10 +626,17 @@ function renderChapters() {
         el.appendChild(body);
         chaptersEl.appendChild(el);
 
-        chapterEls.push({titleEl, badgeEl, copyBtn, regenBtn, sourceEl, translatedTextEl, dotEl, translatedWrap});
+        chapterEls.push({titleEl, toggleBtn, badgeEl, copyBtn, copyBtnText, regenBtn, regenBtnText, sourceEl, translatedTextEl, dotEl, translatedWrap, bodyEl: body});
         updateChapter(idx);
     });
     updateSummary();
+}
+
+function toggleChapter(idx) {
+    const chapter = chapters[idx];
+    if (!chapter) return;
+    chapter.collapsed = !chapter.collapsed;
+    updateChapter(idx);
 }
 
 function updateChapter(idx) {
@@ -479,6 +646,7 @@ function updateChapter(idx) {
         return;
     }
     const status = chapter.status || (chapter.translating ? 'translating' : '');
+    const isPreview = status === 'preview';
     els.titleEl.textContent = chapterTitle(chapter, idx);
     els.sourceEl.textContent = chapter.text || '';
     els.translatedTextEl.textContent = chapter.translated_text || '';
@@ -486,27 +654,67 @@ function updateChapter(idx) {
 
     els.badgeEl.hidden = !status;
     els.badgeEl.className = `chapter-status status-${status || 'pending'}`;
-    els.badgeEl.textContent = status === 'translating' ? 'Translating' : status === 'done' ? 'Done' : status === 'error' ? 'Failed' : 'Queued';
+    els.badgeEl.textContent = status === 'translating' ? 'Translating' : status === 'done' ? 'Done' : status === 'error' ? 'Failed' : status === 'preview' ? 'Preview' : 'Queued';
 
+    els.translatedWrap.hidden = isPreview;
     els.translatedWrap.classList.toggle('is-error', status === 'error');
+    els.copyBtn.hidden = isPreview;
+    els.regenBtn.hidden = isPreview;
     els.copyBtn.disabled = !chapter.translated_text;
     els.regenBtn.disabled = chapter.translating || translatingAll;
-    els.regenBtn.textContent = chapter.translating ? 'Regenerating…' : 'Regenerate';
+    els.regenBtnText.textContent = chapter.translating ? 'Regenerating…' : 'Regenerate';
+    const card = els.titleEl.closest('.chapter');
+    if (card) {
+        card.classList.toggle('is-preview', isPreview);
+        card.classList.toggle('is-collapsed', !!chapter.collapsed);
+    }
+    if (els.bodyEl) els.bodyEl.hidden = !!chapter.collapsed;
+    if (els.toggleBtn) {
+        els.toggleBtn.classList.toggle('collapsed', !!chapter.collapsed);
+        els.toggleBtn.setAttribute('aria-expanded', chapter.collapsed ? 'false' : 'true');
+    }
     updateSummary();
+}
+
+function updateWorkspaceStatus() {
+    if (!workspaceStatus) return;
+    const active = translatingAll || chapters.some(c => c.translating);
+    const failed = chapters.some(c => c.status === 'error');
+    let text = 'Ready';
+    let cls = 'status-ready';
+    if (active) {
+        text = 'Translating';
+        cls = 'status-busy';
+    } else if (chapters.length && chapters.every(c => c.status === 'preview')) {
+        text = 'Ready';
+        cls = 'status-ready';
+    } else if (chapters.length && failed) {
+        text = 'Completed with errors';
+        cls = 'status-error';
+    } else if (chapters.length) {
+        text = 'Completed';
+        cls = 'status-done';
+    }
+    workspaceStatus.textContent = text;
+    workspaceStatus.className = 'status-pill ' + cls;
 }
 
 function updateSummary() {
     if (!chapters.length) {
         chaptersSummaryEl.hidden = true;
         chaptersSummaryEl.textContent = '';
+        updateWorkspaceStatus();
         return;
     }
     const total = chapters.length;
     const done = chapters.filter(c => c.status === 'done').length;
     const failed = chapters.filter(c => c.status === 'error').length;
     const active = chapters.filter(c => c.translating).length;
+    const allPreview = chapters.every(c => c.status === 'preview');
     let text = `${total} chapter${total > 1 ? 's' : ''}`;
-    if (active > 0) {
+    if (allPreview) {
+        text += ` · preview`;
+    } else if (active > 0) {
         text += ` · ${done}/${total} finished · translating…`;
     } else if (failed > 0) {
         text += ` · ${done} finished · ${failed} failed`;
@@ -515,6 +723,7 @@ function updateSummary() {
     }
     chaptersSummaryEl.textContent = text;
     chaptersSummaryEl.hidden = false;
+    updateWorkspaceStatus();
 }
 
 async function copyText(text) {
@@ -538,12 +747,15 @@ async function copyChapter(idx, btn) {
     if (!chapter || !chapter.translated_text) return;
     try {
         await copyText(chapter.translated_text);
-        const prev = btn.textContent;
-        btn.textContent = 'Copied';
+        const label = btn.querySelector('span');
+        if (label) {
+            const prev = label.textContent;
+            label.textContent = 'Copied';
+            setTimeout(() => {
+                if (label.textContent === 'Copied') label.textContent = prev;
+            }, 1200);
+        }
         showToast('Chapter copied', 'success', 1600);
-        setTimeout(() => {
-            if (btn.textContent === 'Copied') btn.textContent = prev;
-        }, 1200);
     } catch (e) {
         showToast('Copy failed: ' + (e.message || e), 'error');
     }
@@ -561,6 +773,50 @@ function renderNameMapping(errorMessage = '') {
     }
     parseErrorEl.textContent = errorMessage || '';
     parseErrorEl.hidden = !errorMessage;
+}
+
+async function detectDesktopMode() {
+    try {
+        const response = await fetch(apiBaseURL + '/version');
+        const data = await response.json();
+        if (data.code === 0 && data.body?.desktop) {
+            isDesktop = true;
+            document.body.classList.add('desktop-mode');
+        }
+    } catch (e) { /* ignore */ }
+}
+
+async function pickNamesNative() {
+    namesLoadingEl.hidden = false;
+    parseErrorEl.hidden = true;
+    parseErrorEl.textContent = '';
+    try {
+        const response = await fetch(apiBaseURL + '/translate/pick_names', {method: 'POST'});
+        let data;
+        try {
+            data = await response.json();
+        } catch (e) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        if (data.message === 'cancelled') {
+            return;
+        }
+        if (data.code !== 0) {
+            nameMapping.splice(0);
+            renderNameMapping(data.message || 'Failed to parse name mapping');
+            showToast(data.message || 'Failed to parse name mapping', 'error');
+            return;
+        }
+        nameMapping.splice(0, nameMapping.length, ...(data.body || []));
+        renderNameMapping();
+        showToast(`Loaded ${nameMapping.length} name mapping${nameMapping.length === 1 ? '' : 's'}`, 'success', 2000);
+    } catch (e) {
+        nameMapping.splice(0);
+        renderNameMapping(e.message || String(e));
+        showToast('Failed to parse name mapping: ' + (e.message || e), 'error');
+    } finally {
+        namesLoadingEl.hidden = true;
+    }
 }
 
 async function handleFileChange(event) {
@@ -616,6 +872,12 @@ async function handleFileChange(event) {
 async function translateDocument() {
     if (translatingAll) return;
 
+    if (needsConfig) {
+        showToast('Configure API Base URL and API key in Settings first', 'error');
+        openConfigModal();
+        return;
+    }
+
     const documentValue = documentEl.value;
     if (!documentValue.trim()) {
         showToast('Please enter document content first', 'error');
@@ -625,12 +887,23 @@ async function translateDocument() {
 
     setTranslated(false);
     translateID = undefined;
-    chapters = [];
+    const parsedPreview = parseChaptersPreview(documentValue);
+    const previousCollapsed = chapters.map(c => !!c.collapsed);
+    const keepCollapsed = previousCollapsed.length === parsedPreview.length;
+    chapters = parsedPreview.map((c, idx) => ({
+        number: c.number,
+        title: c.title,
+        text: c.text,
+        translated_text: '',
+        translating: true,
+        status: 'translating',
+        collapsed: keepCollapsed ? previousCollapsed[idx] : idx !== 0,
+    }));
     chapterEls = [];
+    setTranslatingAll(true);
     renderChapters();
     chaptersSummaryEl.hidden = false;
     chaptersSummaryEl.textContent = 'Preparing document…';
-    setTranslatingAll(true);
 
     try {
         await sse(apiBaseURL + '/translate', {
@@ -652,6 +925,7 @@ async function translateDocument() {
             }
         });
         setTranslatingAll(false);
+        if (!chapters.length) renderChapters();
         chapters.forEach((_, idx) => updateChapter(idx));
         updateSummary();
     }
@@ -684,9 +958,40 @@ function downloadFileWithPOST(url, data, filename) {
         });
 }
 
+async function saveDocumentDesktop() {
+    downloadBtn.disabled = true;
+    const prevLabel = downloadBtnText.textContent;
+    downloadBtnText.textContent = 'Saving…';
+    try {
+        const response = await fetch(apiBaseURL + '/translate/save', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({translate_id: translateID}),
+        });
+        let data;
+        try {
+            data = await response.json();
+        } catch (e) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        if (data.message === 'cancelled') return;
+        if (data.code !== 0) throw new Error(data.message || 'Save failed');
+        showToast(`Saved to ${data.body?.path || 'file'}`, 'success', 5000);
+    } catch (e) {
+        showToast('Save failed: ' + (e.message || e), 'error', 5000);
+    } finally {
+        downloadBtn.disabled = false;
+        downloadBtnText.textContent = prevLabel || 'Download';
+    }
+}
+
 async function downloadDocument() {
     if (!translateID) {
         showToast('Nothing to download yet', 'error');
+        return;
+    }
+    if (isDesktop) {
+        await saveDocumentDesktop();
         return;
     }
     downloadBtn.disabled = true;
@@ -743,7 +1048,21 @@ async function reTranslateDocument(chapterIdx) {
 translateBtn.addEventListener('click', translateDocument);
 downloadBtn.addEventListener('click', downloadDocument);
 namesEl.addEventListener('change', handleFileChange);
-documentEl.addEventListener('input', updateDocumentStats);
+uploadZone.addEventListener('click', (e) => {
+    if (!isDesktop) return;
+    e.preventDefault();
+    pickNamesNative();
+});
+uploadZone.addEventListener('keydown', (e) => {
+    if (isDesktop && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        pickNamesNative();
+    }
+});
+documentEl.addEventListener('input', () => {
+    updateDocumentStats();
+    updatePreview();
+});
 [promptEl, documentEl].forEach(el => {
     el.addEventListener('keydown', (e) => {
         if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
@@ -751,6 +1070,20 @@ documentEl.addEventListener('input', updateDocumentStats);
             translateDocument();
         }
     });
+});
+
+// Cmd/Ctrl+A fallback for editable fields (desktop WebView can lack native key equivalents)
+document.addEventListener('keydown', (e) => {
+    if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'a') return;
+    const target = e.target;
+    const isEditable = target && (
+        target.tagName === 'TEXTAREA' ||
+        (target.tagName === 'INPUT' && ['text', 'password', 'search'].includes(target.type))
+    );
+    if (isEditable) {
+        e.preventDefault();
+        target.select();
+    }
 });
 
 /* ---------------- Settings modal ---------------- */
@@ -869,6 +1202,8 @@ async function openConfigModal() {
 
     try {
         const cfg = await requestConfig(apiBaseURL + '/config');
+        needsConfig = !cfg.base_url || !cfg.has_api_key;
+        updateModelDisplay();
         baseUrlInput.value = cfg.base_url || '';
         apiKeyInput.placeholder = cfg.has_api_key ? cfg.api_key_masked : 'sk-...';
         apiKeyHint.textContent = cfg.has_api_key
@@ -901,16 +1236,21 @@ async function saveConfig() {
     configSave.disabled = true;
     configSave.textContent = 'Saving…';
     try {
-        await requestConfig(apiBaseURL + '/config', {
+        const saved = await requestConfig(apiBaseURL + '/config', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
             },
             body: JSON.stringify({base_url, api_key}),
         });
+        needsConfig = !saved.base_url || !saved.has_api_key;
         closeConfigModal();
         showToast('API settings saved', 'success', 2000);
-        await loadModels(true);
+        if (needsConfig) {
+            updateModelDisplay();
+        } else {
+            await loadModels(true);
+        }
     } catch (e) {
         showConfigError(e.message || String(e));
     } finally {
@@ -963,6 +1303,12 @@ document.addEventListener('keydown', (e) => {
     }
 });
 
+const isMacPlatform = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+document.getElementById('modKey').textContent = isMacPlatform ? '⌘' : 'Ctrl';
+document.getElementById('enterKey').textContent = isMacPlatform ? '↵' : 'Enter';
+
+detectDesktopMode();
 updateDocumentStats();
 updateModelDisplay();
-loadModels();
+updatePreview();
+loadConfigState().then(() => loadModels());

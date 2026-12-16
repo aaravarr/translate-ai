@@ -21,7 +21,10 @@ func RegisterRouter(r *server.Hertz) {
 	translate.GET("/models", handlers.ListModels)
 	translate.POST("", handlers.Translate)
 	translate.POST("/download", handlers.DownloadTranslatedDoc)
+	translate.POST("/save", handlers.SaveTranslatedDoc)
 	translate.POST("/retry", handlers.ReTranslateChapter)
+	translate.POST("/parse_names", handler.ParseNames)
+	translate.POST("/pick_names", handler.PickNames)
 }
 
 var handlers = struct {

@@ -8,93 +8,204 @@
     <link rel="stylesheet" href="/app.css"/>
 </head>
 <body>
-<div class="page">
-    <header class="header">
-        <img src="/logo.png" alt="Logo" class="logo">
-        <div>
-            <h1>Translate AI</h1>
-            <p class="subtitle">Chapter-by-chapter long document translation</p>
-        </div>
-        <button id="configBtn" type="button" class="settings-btn" title="Configure API Base URL and API Key">
-            <svg class="settings-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
-                <circle cx="12" cy="12" r="3"/>
-            </svg>
-            <span>API Settings</span>
-        </button>
-    </header>
-
-    <section class="card translate-form">
-        <div class="field input-group">
-            <label for="prompt">Prompt</label>
-            <textarea id="prompt" placeholder="Prompt" rows="4"></textarea>
-        </div>
-
-        <div class="field input-group">
-            <div class="label-row">
-                <label id="modelLabel">Model</label>
-                <button type="button" id="modelRefresh" class="link-btn" title="Reload models from /v1/models">↻ Refresh</button>
+<div class="app-shell">
+    <aside class="sidebar">
+        <div class="brand">
+            <img src="/logo.png" alt="Translate AI" class="brand-logo">
+            <div class="brand-text">
+                <div class="brand-name">Translate AI</div>
+                <div class="brand-sub">Translation Workspace</div>
             </div>
-            <div class="picker" id="modelPicker">
-                <button type="button" class="picker-trigger" id="modelTrigger" aria-haspopup="listbox" aria-expanded="false">
-                    <span class="picker-value" id="modelValue">Loading models…</span>
-                    <span class="picker-chevron" aria-hidden="true">▾</span>
-                </button>
-                <div class="picker-pop" id="modelPop" hidden>
-                    <div class="picker-search">
-                        <input id="modelSearch" autocomplete="off" spellcheck="false" placeholder="Search models...">
-                        <span id="modelCount" class="picker-count"></span>
-                    </div>
-                    <div class="picker-list" id="modelList" role="listbox"></div>
+        </div>
+
+        <div class="sidebar-body">
+            <section class="side-section">
+                <div class="section-head">
+                    <span class="section-label">Model</span>
+                    <button id="modelRefresh" type="button" class="ghost-btn" title="Reload models from /v1/models">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 12a9 9 0 0 0-15.5-6.3L3 8"/>
+                            <path d="M3 3v5h5"/>
+                            <path d="M3 12a9 9 0 0 0 15.5 6.3L21 16"/>
+                            <path d="M21 21v-5h-5"/>
+                        </svg>
+                        <span id="modelRefreshText">Refresh</span>
+                    </button>
                 </div>
-            </div>
-            <input id="model" type="hidden" value="gpt-4o-mini"/>
-            <div id="modelHint" class="hint"></div>
+                <div class="picker" id="modelPicker">
+                    <button type="button" class="model-trigger" id="modelTrigger" aria-haspopup="listbox" aria-expanded="false">
+                        <span class="model-trigger-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="5" y="5" width="14" height="14" rx="3"/>
+                                <path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>
+                                <circle cx="12" cy="12" r="2.2"/>
+                            </svg>
+                        </span>
+                        <span class="model-trigger-main">
+                            <span class="picker-value" id="modelValue">Loading models…</span>
+                            <span class="model-trigger-caption">OpenAI-compatible model</span>
+                        </span>
+                        <span class="picker-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="m6 9 6 6 6-6"/>
+                            </svg>
+                        </span>
+                    </button>
+                    <div class="picker-pop" id="modelPop" hidden>
+                        <div class="picker-search">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="11" cy="11" r="7"/>
+                                <path d="m20 20-3.2-3.2"/>
+                            </svg>
+                            <input id="modelSearch" autocomplete="off" spellcheck="false" placeholder="Search models…">
+                            <span id="modelCount" class="picker-count"></span>
+                        </div>
+                        <div class="picker-list" id="modelList" role="listbox"></div>
+                    </div>
+                </div>
+                <input id="model" type="hidden" value="gpt-6.1-terra"/>
+                <div id="modelHint" class="model-hint"></div>
+            </section>
+
+            <section class="side-section">
+                <label class="section-label" for="prompt">Prompt</label>
+                <textarea id="prompt" class="side-textarea" placeholder="Guide tone, style and terminology…" rows="5">Translate this novel into natural, fluent English, preserving the original tone, style, and paragraph breaks.</textarea>
+            </section>
+
+            <section class="side-section">
+                <div class="section-head">
+                    <span class="section-label">Name Mapping</span>
+                    <span class="section-optional">Optional</span>
+                </div>
+                <div class="upload-zone" id="uploadZone">
+                    <input id="names" class="upload-input" type="file"
+                           accept="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                           aria-label="Upload name mapping spreadsheet"/>
+                    <span class="upload-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 16V4"/>
+                            <path d="m7 9 5-5 5 5"/>
+                            <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+                        </svg>
+                    </span>
+                    <span class="upload-copy">
+                        <span class="upload-title">Upload name mapping</span>
+                        <span class="upload-sub">Spreadsheet (.xlsx)</span>
+                    </span>
+                </div>
+                <div id="namesLoading" class="inline-note" hidden>Parsing name mapping…</div>
+                <div id="nameMapping" class="chips"></div>
+                <div id="parseError" class="parse-error" hidden></div>
+            </section>
         </div>
 
-        <div class="field input-group">
-            <div class="label-row">
-                <label for="document">Document content</label>
-                <span id="documentStats" class="hint document-stats">0 characters · 0 lines</span>
-            </div>
-            <textarea id="document" placeholder="Document content" rows="10"></textarea>
-        </div>
-
-        <div class="field input-group">
-            <label for="names">Name Mapping</label>
-            <input id="names" type="file"
-                   accept="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
-            <div id="namesLoading" class="hint" hidden>Parsing name mapping…</div>
-            <div id="nameMapping" class="chips"></div>
-            <div id="parseError" class="parse-error" hidden></div>
-        </div>
-
-        <div class="actions">
-            <div class="actions-hint">Tip: press ⌘/Ctrl + Enter in Prompt or Document to translate</div>
-            <button id="translateBtn" class="btn btn-primary">
-                <span class="btn-spinner" aria-hidden="true"></span>
-                <span id="translateBtnText">Translate</span>
+        <div class="sidebar-footer">
+            <button id="configBtn" type="button" class="sidebar-btn" title="Open settings">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                </svg>
+                <span>Settings</span>
             </button>
-            <button id="downloadBtn" class="btn btn-secondary" hidden>
-                <span id="downloadBtnText">Download</span>
-            </button>
         </div>
-    </section>
+    </aside>
 
-    <div id="chaptersSummary" class="chapters-summary" hidden></div>
-    <section id="chapters" class="chapters"></section>
+    <main class="workspace">
+        <header class="topbar">
+            <div class="topbar-left">
+                <h1>Document Translation</h1>
+                <span id="workspaceStatus" class="status-pill status-ready">Ready</span>
+            </div>
+            <div class="topbar-right">
+                <span class="topbar-hint"><kbd id="modKey">⌘</kbd><kbd id="enterKey">↵</kbd> Translate</span>
+            </div>
+        </header>
+
+        <div class="workspace-body">
+            <section class="pane source-pane">
+                <div class="pane-head">
+                    <div class="pane-title-wrap">
+                        <span class="pane-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                <path d="M14 2v6h6"/>
+                                <path d="M8 13h8M8 17h5"/>
+                            </svg>
+                        </span>
+                        <div>
+                            <h2 class="pane-title">Source Document</h2>
+                            <p class="pane-subtitle">Paste text to translate</p>
+                        </div>
+                    </div>
+                    <span id="documentStats" class="pane-meta">0 characters · 0 lines</span>
+                </div>
+                <div class="source-editor">
+                    <textarea id="document" placeholder="Paste your document here…&#10;&#10;Chapter 1. Title&#10;Your text starts here."></textarea>
+                </div>
+                <div class="pane-foot">
+                    <span class="foot-note">Chapters stream back live.</span>
+                    <button id="translateBtn" type="button" class="btn-primary">
+                        <span class="btn-spinner" aria-hidden="true"></span>
+                        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="m12 3-1.8 4.7L5.5 9.5l4.7 1.8L12 16l1.8-4.7 4.7-1.8-4.7-1.8z"/>
+                            <path d="M19 15l-.9 2.1L16 18l2.1.9L19 21l.9-2.1L22 18l-2.1-.9z"/>
+                        </svg>
+                        <span id="translateBtnText">Translate</span>
+                    </button>
+                </div>
+            </section>
+
+            <section class="pane result-pane">
+                <div class="pane-head">
+                    <div class="pane-title-wrap">
+                        <span class="pane-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M4 5h9M8.5 3v2M11 5c0 4-3 7-7 9"/>
+                                <path d="M5 9c1 2 3 4 6 5"/>
+                                <path d="m14 21 4-10 4 10"/>
+                                <path d="M15.5 17h5"/>
+                            </svg>
+                        </span>
+                        <div>
+                            <h2 class="pane-title">Translation</h2>
+                            <p class="pane-subtitle">Streaming chapter results</p>
+                        </div>
+                    </div>
+                    <div class="pane-head-actions">
+                        <span id="chaptersSummary" class="summary-pill" hidden></span>
+                        <button id="downloadBtn" type="button" class="btn-outline" hidden>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 3v12"/>
+                                <path d="m7 10 5 5 5-5"/>
+                                <path d="M5 21h14"/>
+                            </svg>
+                            <span id="downloadBtnText">Download</span>
+                        </button>
+                    </div>
+                </div>
+                <div id="chapters" class="chapters"></div>
+            </section>
+        </div>
+    </main>
 </div>
 
 <div class="modal-backdrop" id="configModal" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="configTitle">
         <div class="modal-head">
-            <h2 id="configTitle">API Settings</h2>
-            <button type="button" id="configClose" class="modal-close" aria-label="Close">×</button>
+            <div>
+                <h2 id="configTitle">Settings</h2>
+                <p class="modal-subtitle">API connection and application updates</p>
+            </div>
+            <button type="button" id="configClose" class="modal-close" aria-label="Close">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <path d="M6 6l12 12M18 6 6 18"/>
+                </svg>
+            </button>
         </div>
         <div class="modal-body">
             <div class="field">
                 <label for="baseUrlInput">Base URL</label>
-                <input id="baseUrlInput" type="text" placeholder="https://api.gpt.ge/v1" autocomplete="off" spellcheck="false">
+                <input id="baseUrlInput" type="text" placeholder="https://api.openai.com/v1" autocomplete="off" spellcheck="false">
             </div>
             <div class="field">
                 <label for="apiKeyInput">API Key</label>
@@ -103,21 +214,21 @@
             </div>
             <div id="configError" class="parse-error" hidden></div>
 
-            <div id="updateSection" class="update-section" hidden>
+            <div id="updateSection" class="update-card" hidden>
                 <div class="update-head">
                     <div>
                         <div class="update-title">Application Updates</div>
                         <div id="versionText" class="hint"></div>
                     </div>
-                    <button type="button" id="checkUpdateBtn" class="btn btn-secondary btn-compact">Check for Updates</button>
+                    <button type="button" id="checkUpdateBtn" class="btn-secondary btn-compact">Check for Updates</button>
                 </div>
                 <div id="updateMessage" class="hint update-message" hidden></div>
-                <button type="button" id="applyUpdateBtn" class="btn btn-primary btn-compact" hidden>Update &amp; Restart</button>
+                <button type="button" id="applyUpdateBtn" class="btn-primary btn-compact" hidden>Update &amp; Restart</button>
             </div>
         </div>
         <div class="modal-foot">
-            <button type="button" id="configCancel" class="btn btn-secondary">Cancel</button>
-            <button type="button" id="configSave" class="btn btn-primary">Save</button>
+            <button type="button" id="configCancel" class="btn-secondary">Cancel</button>
+            <button type="button" id="configSave" class="btn-primary btn-modal-save">Save</button>
         </div>
     </div>
 </div>
