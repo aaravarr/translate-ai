@@ -50,9 +50,8 @@
 ## 发布与桌面自动更新
 
 - 推送版本 tag（如 `v1.0.1`）会触发 `.github/workflows/release.yml`，自动构建并发布到 GitHub Releases：
-  - `Translate-AI-darwin-arm64.zip` / `Translate-AI-darwin-amd64.zip`
-  - `Translate-AI-windows-amd64.exe`
-  - `Translate-AI-linux-amd64`
+  - `Translate-AI-darwin-arm64.zip`（macOS Apple Silicon）
+  - `Translate-AI-windows-amd64.exe`（Windows x64）
 - 桌面版在 `API Settings` 弹窗底部有 **Application Updates**：点击 `Check for Updates` 检查最新版，有更新时点击 `Update to vX` 自动下载当前平台安装包、替换并重启。
 - 私有仓库检查/下载更新时会自动读取 `GITHUB_TOKEN` / `GH_TOKEN` 环境变量或本机 `gh auth token`；仓库公开后无需任何认证。
 - 构建脚本支持通过 `VERSION=v1.0.1` 注入版本号。

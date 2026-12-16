@@ -20,14 +20,8 @@ jobs:
           - runner: macos-15
             platform: darwin
             arch: arm64
-          - runner: macos-15-intel
-            platform: darwin
-            arch: amd64
           - runner: windows-latest
             platform: windows
-            arch: amd64
-          - runner: ubuntu-22.04
-            platform: linux
             arch: amd64
     steps:
       - uses: actions/checkout@v4
@@ -36,12 +30,6 @@ jobs:
         with:
           go-version: '1.23.6'
           cache: true
-
-      - name: Install Linux dependencies
-        if: matrix.platform == 'linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.0-dev
 
       - name: Setup MSYS2 (Windows)
         if: matrix.platform == 'windows'
@@ -61,17 +49,6 @@ jobs:
           ./build-desktop.sh
           mkdir -p release
           ditto -c -k --keepParent "dist/Translate AI.app" "release/Translate-AI-darwin-${{ matrix.arch }}.zip"
-
-      - name: Build (Linux)
-        if: matrix.platform == 'linux'
-        env:
-          VERSION: ${{ github.ref_name }}
-          GOTOOLCHAIN: local
-        run: |
-          ./build-desktop.sh
-          mkdir -p release
-          cp dist/translate-ai "release/Translate-AI-linux-${{ matrix.arch }}"
-          chmod +x "release/Translate-AI-linux-${{ matrix.arch }}"
 
       - name: Build (Windows)
         if: matrix.platform == 'windows'
