@@ -1,0 +1,8 @@
+.DS_Store
+.idea/
+.vscode/
+dist/
+translate-ai
+translate-ai-*
+translate-ai.exe
+*.log

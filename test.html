@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Title</title>
+    <script>
+        function splitLimit2(str, seq) {
+            const splits = str.split(seq)
+            if (splits.length < 2) return ['', '', false]
+
+            return [splits[0], splits.slice(1, splits.length).join(seq), true]
+        }
+
+        async function fetchData() {
+            const response = await fetch("http://127.0.0.1:8888/sse", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "text/event-stream",
+                },
+                body: JSON.stringify({
+                    user_id: 123,
+                }),
+            });
+            const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+            while (true) {
+                let {value, done} = await reader.read();
+                if (done) break;
+
+                const [eventLine, dataLine, ok] = splitLimit2(value, '\n')
+                if (!ok) continue;
+
+                const event = splitLimit2(eventLine, ':')[1]
+                const data = splitLimit2(dataLine, ':')[1]
+
+                console.log(event);
+                console.log(data);
+            }
+        }
+
+        fetchData()
+    </script>
+</head>
+<body>
+<div>
+    HELLO
+</div>
+</body>
+</html>

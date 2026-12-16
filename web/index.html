@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <link rel="icon" type="image/png" href="/logo.png"/>
+    <title>Translate AI</title>
+    <link rel="stylesheet" href="/app.css"/>
+</head>
+<body>
+<div class="page">
+    <header class="header">
+        <img src="/logo.png" alt="Logo" class="logo">
+        <div>
+            <h1>Translate AI</h1>
+            <p class="subtitle">Chapter-by-chapter long document translation</p>
+        </div>
+        <button id="configBtn" type="button" class="settings-btn" title="Configure API Base URL and API Key">
+            <svg class="settings-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+                <circle cx="12" cy="12" r="3"/>
+            </svg>
+            <span>API Settings</span>
+        </button>
+    </header>
+
+    <section class="card translate-form">
+        <div class="field input-group">
+            <label for="prompt">Prompt</label>
+            <textarea id="prompt" placeholder="Prompt" rows="4"></textarea>
+        </div>
+
+        <div class="field input-group">
+            <div class="label-row">
+                <label id="modelLabel">Model</label>
+                <button type="button" id="modelRefresh" class="link-btn" title="Reload models from /v1/models">↻ Refresh</button>
+            </div>
+            <div class="picker" id="modelPicker">
+                <button type="button" class="picker-trigger" id="modelTrigger" aria-haspopup="listbox" aria-expanded="false">
+                    <span class="picker-value" id="modelValue">Loading models…</span>
+                    <span class="picker-chevron" aria-hidden="true">▾</span>
+                </button>
+                <div class="picker-pop" id="modelPop" hidden>
+                    <div class="picker-search">
+                        <input id="modelSearch" autocomplete="off" spellcheck="false" placeholder="Search models...">
+                        <span id="modelCount" class="picker-count"></span>
+                    </div>
+                    <div class="picker-list" id="modelList" role="listbox"></div>
+                </div>
+            </div>
+            <input id="model" type="hidden" value="gpt-4o-mini"/>
+            <div id="modelHint" class="hint"></div>
+        </div>
+
+        <div class="field input-group">
+            <label for="document">Document content</label>
+            <textarea id="document" placeholder="Document content" rows="10"></textarea>
+        </div>
+
+        <div class="field input-group">
+            <label for="names">Name Mapping</label>
+            <input id="names" type="file"
+                   accept="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
+            <div id="nameMapping" class="chips"></div>
+            <div id="parseError" class="parse-error" hidden></div>
+        </div>
+
+        <div class="actions">
+            <button id="translateBtn" class="btn btn-primary">Translate</button>
+            <button id="downloadBtn" class="btn btn-secondary" hidden>Download</button>
+        </div>
+    </section>
+
+    <section id="chapters" class="chapters"></section>
+</div>
+
+<div class="modal-backdrop" id="configModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="configTitle">
+        <div class="modal-head">
+            <h2 id="configTitle">API Settings</h2>
+            <button type="button" id="configClose" class="modal-close" aria-label="Close">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="field">
+                <label for="baseUrlInput">Base URL</label>
+                <input id="baseUrlInput" type="text" placeholder="https://api.gpt.ge/v1" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="field">
+                <label for="apiKeyInput">API Key</label>
+                <input id="apiKeyInput" type="password" placeholder="sk-..." autocomplete="off" spellcheck="false">
+                <div id="apiKeyHint" class="hint"></div>
+            </div>
+            <div id="configError" class="parse-error" hidden></div>
+        </div>
+        <div class="modal-foot">
+            <button type="button" id="configCancel" class="btn btn-secondary">Cancel</button>
+            <button type="button" id="configSave" class="btn btn-primary">Save</button>
+        </div>
+    </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
