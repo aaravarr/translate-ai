@@ -63,7 +63,7 @@
                         <div class="picker-list" id="modelList" role="listbox"></div>
                     </div>
                 </div>
-                <input id="model" type="hidden" value="gpt-6.1-terra"/>
+                <input id="model" type="hidden" value="gpt-4o"/>
                 <div id="modelHint" class="model-hint"></div>
             </section>
 
@@ -173,13 +173,20 @@
                     </div>
                     <div class="pane-head-actions">
                         <span id="chaptersSummary" class="summary-pill" hidden></span>
-                        <button id="downloadBtn" type="button" class="btn-outline" hidden>
+                        <button id="openReaderBtn" type="button" class="btn-outline" hidden title="Open side-by-side chapter reader" aria-label="Open side-by-side chapter reader">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2z"/>
+                                <path d="M22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/>
+                            </svg>
+                            <span class="btn-label">Side-by-side</span>
+                        </button>
+                        <button id="downloadBtn" type="button" class="btn-outline" hidden title="Download translation" aria-label="Download translation">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M12 3v12"/>
                                 <path d="m7 10 5 5 5-5"/>
                                 <path d="M5 21h14"/>
                             </svg>
-                            <span id="downloadBtnText">Download</span>
+                            <span id="downloadBtnText" class="btn-label">Download</span>
                         </button>
                     </div>
                 </div>
@@ -187,6 +194,69 @@
             </section>
         </div>
     </main>
+</div>
+
+<div class="reader" id="reader" hidden>
+    <div class="reader-shell">
+        <header class="reader-head">
+            <div class="reader-head-left">
+                <button type="button" id="readerBackBtn" class="reader-icon-btn" title="Back to editor (Esc)" aria-label="Back to editor">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+                </button>
+                <div class="reader-main-title">
+                    <span class="reader-kicker">Side-by-side reader</span>
+                    <span id="readerTitle" class="reader-title">Chapter</span>
+                </div>
+                <span id="readerStatus" class="chapter-status" hidden></span>
+            </div>
+            <div class="reader-head-right">
+                <div class="reader-nav">
+                    <button type="button" id="readerPrevBtn" class="reader-icon-btn" title="Previous chapter (←)" aria-label="Previous chapter">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                    </button>
+                    <select id="readerChapterSelect" class="reader-select" aria-label="Jump to chapter"></select>
+                    <button type="button" id="readerNextBtn" class="reader-icon-btn" title="Next chapter (→)" aria-label="Next chapter">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                    </button>
+                    <span id="readerCounter" class="reader-counter"></span>
+                </div>
+                <div class="reader-view-toggle" role="group" aria-label="Reader view mode">
+                    <button type="button" data-view="both" class="on">Both</button>
+                    <button type="button" data-view="source">Original</button>
+                    <button type="button" data-view="translation">Translation</button>
+                </div>
+                <button type="button" id="readerFontDown" class="reader-icon-btn reader-font-btn" title="Smaller reading text" aria-label="Smaller reading text">A−</button>
+                <button type="button" id="readerFontUp" class="reader-icon-btn reader-font-btn" title="Larger reading text" aria-label="Larger reading text">A+</button>
+                <button type="button" id="readerCopyBtn" class="btn-secondary btn-compact">Copy</button>
+                <button type="button" id="readerRegenBtn" class="btn-secondary btn-compact">Regenerate</button>
+                <button type="button" id="readerDownloadBtn" class="btn-outline" hidden>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+                    <span id="readerDownloadBtnText">Download</span>
+                </button>
+            </div>
+        </header>
+        <div class="reader-body" id="readerBody">
+            <section class="reader-pane" id="readerSourcePane">
+                <div class="reader-pane-head">
+                    <span class="reader-pane-title">Original</span>
+                    <span id="readerSourceMeta" class="reader-pane-meta"></span>
+                </div>
+                <div class="reader-pane-body" id="readerSource"></div>
+            </section>
+            <section class="reader-pane" id="readerTargetPane">
+                <div class="reader-pane-head">
+                    <span class="reader-pane-title">Translation</span>
+                    <span id="readerTargetMeta" class="reader-pane-meta"></span>
+                </div>
+                <div class="reader-pane-body" id="readerTarget"></div>
+            </section>
+        </div>
+        <div class="reader-foot">
+            <span id="readerFootInfo"></span>
+            <span class="reader-foot-spacer"></span>
+            <span class="reader-foot-hint"><kbd>J</kbd>/<kbd>K</kbd> or <kbd>←</kbd>/<kbd>→</kbd> switch chapter · <kbd>Esc</kbd> close</span>
+        </div>
+    </div>
 </div>
 
 <div class="modal-backdrop" id="configModal" hidden>

@@ -49,7 +49,7 @@ func loadInitial() *Config {
 		OpenAI: OpenAIConfig{
 			APIKey:  strings.TrimSpace(os.Getenv("OPENAI_API_KEY")),
 			BaseURL: strings.TrimRight(strings.TrimSpace(os.Getenv("OPENAI_BASE_URL")), "/"),
-			Model:   getEnvOrDefault("OPENAI_MODEL", "gpt-6.1-terra"),
+			Model:   getEnvOrDefault("OPENAI_MODEL", "gpt-4o"),
 		},
 	}
 

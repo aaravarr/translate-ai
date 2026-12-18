@@ -24,6 +24,30 @@ const translateBtnText = document.getElementById('translateBtnText');
 const downloadBtn = document.getElementById('downloadBtn');
 const downloadBtnText = document.getElementById('downloadBtnText');
 const chaptersEl = document.getElementById('chapters');
+const openReaderBtn = document.getElementById('openReaderBtn');
+const readerEl = document.getElementById('reader');
+const readerBackBtn = document.getElementById('readerBackBtn');
+const readerPrevBtn = document.getElementById('readerPrevBtn');
+const readerNextBtn = document.getElementById('readerNextBtn');
+const readerChapterSelect = document.getElementById('readerChapterSelect');
+const readerCounter = document.getElementById('readerCounter');
+const readerTitle = document.getElementById('readerTitle');
+const readerStatus = document.getElementById('readerStatus');
+const readerBody = document.getElementById('readerBody');
+const readerSourcePane = document.getElementById('readerSourcePane');
+const readerTargetPane = document.getElementById('readerTargetPane');
+const readerSource = document.getElementById('readerSource');
+const readerTarget = document.getElementById('readerTarget');
+const readerSourceMeta = document.getElementById('readerSourceMeta');
+const readerTargetMeta = document.getElementById('readerTargetMeta');
+const readerFootInfo = document.getElementById('readerFootInfo');
+const readerFontDown = document.getElementById('readerFontDown');
+const readerFontUp = document.getElementById('readerFontUp');
+const readerCopyBtn = document.getElementById('readerCopyBtn');
+const readerRegenBtn = document.getElementById('readerRegenBtn');
+const readerDownloadBtn = document.getElementById('readerDownloadBtn');
+const readerDownloadBtnText = document.getElementById('readerDownloadBtnText');
+const readerViewButtons = Array.from(document.querySelectorAll('.reader-view-toggle button'));
 const chaptersSummaryEl = document.getElementById('chaptersSummary');
 const toastContainer = document.getElementById('toastContainer');
 const workspaceStatus = document.getElementById('workspaceStatus');
@@ -42,6 +66,27 @@ let pickerOpen = false;
 let activeModelIndex = 0;
 let needsConfig = false;
 let isDesktop = false;
+let readerOpen = false;
+let readerIndex = 0;
+let readerView = 'both';
+let readerLastSourceKey = '';
+let readerLastTargetKey = '';
+let readerLastIndex = -1;
+let readerSize = 16;
+try {
+    const savedSize = parseInt(localStorage.getItem('translate-ai.readerSize') || '', 10);
+    if (Number.isFinite(savedSize) && savedSize >= 12 && savedSize <= 24) readerSize = savedSize;
+    const savedView = localStorage.getItem('translate-ai.readerView');
+    if (savedView === 'both' || savedView === 'source' || savedView === 'translation') readerView = savedView;
+} catch (e) { /* storage unavailable */ }
+
+function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
+}
+
+function applyReaderSize() {
+    readerBody.style.setProperty('--reader-size', readerSize + 'px');
+}
 
 function showToast(message, type = 'info', duration = 3000) {
     if (!message) return;
@@ -267,7 +312,11 @@ document.addEventListener('click', (e) => {
 function setTranslated(value) {
     translated = value;
     downloadBtn.hidden = !translated;
-    if (!translated) downloadBtn.disabled = false;
+    readerDownloadBtn.hidden = !translated;
+    if (!translated) {
+        downloadBtn.disabled = false;
+        readerDownloadBtn.disabled = false;
+    }
 }
 
 function setTranslatingAll(value) {
@@ -430,6 +479,7 @@ function parseChaptersPreview(text) {
 
 function updatePreview() {
     if (translatingAll) return;
+    if (readerOpen) closeReader();
     if (translated || translateID || chapters.some(c => c.translated_text)) {
         translateID = undefined;
         setTranslated(false);
@@ -570,8 +620,8 @@ function renderChapters() {
 
         const titleEl = document.createElement('div');
         titleEl.className = 'chapter-title';
-        titleEl.title = 'Collapse or expand chapter';
-        titleEl.addEventListener('click', () => toggleChapter(idx));
+        titleEl.title = 'Open in side-by-side reader';
+        titleEl.addEventListener('click', () => openReader(idx));
 
         const badgeEl = document.createElement('span');
         badgeEl.className = 'chapter-status';
@@ -629,6 +679,7 @@ function renderChapters() {
         chapterEls.push({titleEl, toggleBtn, badgeEl, copyBtn, copyBtnText, regenBtn, regenBtnText, sourceEl, translatedTextEl, dotEl, translatedWrap, bodyEl: body});
         updateChapter(idx);
     });
+    if (readerOpen) syncReaderChapters();
     updateSummary();
 }
 
@@ -674,6 +725,155 @@ function updateChapter(idx) {
         els.toggleBtn.setAttribute('aria-expanded', chapter.collapsed ? 'false' : 'true');
     }
     updateSummary();
+    if (readerOpen && readerIndex === idx) updateReader();
+}
+
+function syncReaderChapters() {
+    if (!readerOpen) return;
+    if (!chapters.length) {
+        closeReader();
+        return;
+    }
+    if (readerIndex >= chapters.length) readerIndex = chapters.length - 1;
+    if (readerIndex < 0) readerIndex = 0;
+    readerChapterSelect.innerHTML = '';
+    chapters.forEach((chapter, idx) => {
+        const option = document.createElement('option');
+        option.value = String(idx);
+        option.textContent = chapterTitle(chapter, idx);
+        readerChapterSelect.appendChild(option);
+    });
+    readerChapterSelect.value = String(readerIndex);
+}
+
+function openReader(idx = 0) {
+    if (!chapters.length) return;
+    readerIndex = Math.max(0, Math.min(chapters.length - 1, idx));
+    readerOpen = true;
+    readerEl.hidden = false;
+    document.body.classList.add('reader-open');
+    applyReaderSize();
+    setReaderView(readerView);
+    syncReaderChapters();
+    updateReader();
+}
+
+function closeReader() {
+    readerOpen = false;
+    readerEl.hidden = true;
+    document.body.classList.remove('reader-open');
+}
+
+function goReader(idx) {
+    if (!chapters.length) return;
+    readerIndex = Math.max(0, Math.min(chapters.length - 1, idx));
+    readerChapterSelect.value = String(readerIndex);
+    updateReader();
+}
+
+function setReaderView(view) {
+    const valid = view === 'source' || view === 'translation' ? view : 'both';
+    readerView = valid;
+    readerBody.classList.toggle('single', valid !== 'both');
+    readerSourcePane.hidden = valid === 'translation';
+    readerTargetPane.hidden = valid === 'source';
+    readerViewButtons.forEach(btn => btn.classList.toggle('on', btn.dataset.view === valid));
+    try { localStorage.setItem('translate-ai.readerView', valid); } catch (e) { /* ignore */ }
+}
+
+function splitReaderParagraphs(text) {
+    return String(text || '').replace(/\r\n/g, '\n').split(/\n+/).map(line => line.trim()).filter(Boolean);
+}
+
+function updateReader() {
+    if (!readerOpen) return;
+    if (!chapters.length) {
+        closeReader();
+        return;
+    }
+    if (readerChapterSelect.options.length !== chapters.length) {
+        syncReaderChapters();
+    }
+    if (readerIndex >= chapters.length) readerIndex = chapters.length - 1;
+    if (readerIndex < 0) readerIndex = 0;
+
+    const chapter = chapters[readerIndex];
+    const status = chapter.status || (chapter.translating ? 'translating' : '');
+    readerChapterSelect.value = String(readerIndex);
+    readerTitle.textContent = chapterTitle(chapter, readerIndex);
+    readerCounter.textContent = `${readerIndex + 1} / ${chapters.length}`;
+    readerPrevBtn.disabled = readerIndex <= 0;
+    readerNextBtn.disabled = readerIndex >= chapters.length - 1;
+
+    readerStatus.hidden = !status;
+    readerStatus.className = `chapter-status status-${status || 'pending'}`;
+    readerStatus.textContent = status === 'translating' ? 'Translating' : status === 'done' ? 'Done' : status === 'error' ? 'Failed' : status === 'preview' ? 'Preview' : 'Queued';
+
+    const source = chapter.text || '';
+    const target = chapter.translated_text || '';
+    const sourceParas = splitReaderParagraphs(source);
+    const targetParas = splitReaderParagraphs(target);
+
+    if (readerLastIndex !== readerIndex) {
+        readerLastIndex = readerIndex;
+        readerLastSourceKey = '';
+        readerLastTargetKey = '';
+        readerSource.scrollTop = 0;
+        readerTarget.scrollTop = 0;
+    }
+
+    readerSourceMeta.textContent = source ? `${source.length.toLocaleString()} chars · ${sourceParas.length} paragraph${sourceParas.length === 1 ? '' : 's'}` : '';
+    let targetMeta = '';
+    if (target) {
+        targetMeta = `${target.length.toLocaleString()} chars · ${targetParas.length} paragraph${targetParas.length === 1 ? '' : 's'}`;
+        if (sourceParas.length && targetParas.length !== sourceParas.length) {
+            targetMeta += ` (source ${sourceParas.length})`;
+        }
+    }
+    readerTargetMeta.textContent = targetMeta;
+
+    const sourceKey = `${readerIndex}|${source}`;
+    if (sourceKey !== readerLastSourceKey) {
+        readerSource.innerHTML = sourceParas.length
+            ? sourceParas.map((para, idx) => `<p data-p="${idx}">${escapeHtml(para)}</p>`).join('')
+            : '<p class="reader-muted">No content</p>';
+        readerLastSourceKey = sourceKey;
+    }
+
+    const targetKey = [readerIndex, target, status, chapter.translating ? 1 : 0].join('|');
+    if (targetKey !== readerLastTargetKey) {
+        const atBottom = readerTarget.scrollTop + readerTarget.clientHeight >= readerTarget.scrollHeight - 40;
+        let html = '';
+        if (targetParas.length) {
+            html = targetParas.map((para, idx) => {
+                const caret = chapter.translating && idx === targetParas.length - 1 ? '<span class="reader-caret">▍</span>' : '';
+                return `<p data-p="${idx}">${escapeHtml(para)}${caret}</p>`;
+            }).join('');
+        } else if (chapter.translating) {
+            html = '<p class="reader-muted"><span class="reader-spinner"></span>Waiting for model response…</p>';
+        } else if (status === 'error') {
+            html = '<p class="reader-muted">Translation failed.</p>';
+        } else if (status === 'preview') {
+            html = '<p class="reader-muted">Not translated yet. Click Translate to start.</p>';
+        } else {
+            html = '<p class="reader-muted">No translation yet.</p>';
+        }
+        readerTarget.innerHTML = html;
+        readerTarget.classList.toggle('is-error', status === 'error' && targetParas.length > 0);
+        readerLastTargetKey = targetKey;
+        if (atBottom) readerTarget.scrollTop = readerTarget.scrollHeight;
+    }
+
+    readerFootInfo.textContent = target
+        ? `${sourceParas.length} source paragraph${sourceParas.length === 1 ? '' : 's'} · ${targetParas.length} translated`
+        : `${sourceParas.length} source paragraph${sourceParas.length === 1 ? '' : 's'}`;
+
+    readerCopyBtn.disabled = !target;
+    readerRegenBtn.disabled = chapter.translating || translatingAll || status === 'preview';
+    readerRegenBtn.textContent = chapter.translating ? 'Regenerating…' : 'Regenerate';
+    readerDownloadBtn.hidden = !translated;
+    readerDownloadBtn.disabled = downloadBtn.disabled;
+    readerDownloadBtnText.textContent = downloadBtnText.textContent;
 }
 
 function updateWorkspaceStatus() {
@@ -703,9 +903,11 @@ function updateSummary() {
     if (!chapters.length) {
         chaptersSummaryEl.hidden = true;
         chaptersSummaryEl.textContent = '';
+        openReaderBtn.hidden = true;
         updateWorkspaceStatus();
         return;
     }
+    openReaderBtn.hidden = false;
     const total = chapters.length;
     const done = chapters.filter(c => c.status === 'done').length;
     const failed = chapters.filter(c => c.status === 'error').length;
@@ -904,6 +1106,7 @@ async function translateDocument() {
     renderChapters();
     chaptersSummaryEl.hidden = false;
     chaptersSummaryEl.textContent = 'Preparing document…';
+    if (chapters.length) openReader(0);
 
     try {
         await sse(apiBaseURL + '/translate', {
@@ -960,8 +1163,10 @@ function downloadFileWithPOST(url, data, filename) {
 
 async function saveDocumentDesktop() {
     downloadBtn.disabled = true;
+    readerDownloadBtn.disabled = true;
     const prevLabel = downloadBtnText.textContent;
     downloadBtnText.textContent = 'Saving…';
+    readerDownloadBtnText.textContent = 'Saving…';
     try {
         const response = await fetch(apiBaseURL + '/translate/save', {
             method: 'POST',
@@ -981,7 +1186,9 @@ async function saveDocumentDesktop() {
         showToast('Save failed: ' + (e.message || e), 'error', 5000);
     } finally {
         downloadBtn.disabled = false;
+        readerDownloadBtn.disabled = false;
         downloadBtnText.textContent = prevLabel || 'Download';
+        readerDownloadBtnText.textContent = prevLabel || 'Download';
     }
 }
 
@@ -995,8 +1202,10 @@ async function downloadDocument() {
         return;
     }
     downloadBtn.disabled = true;
+    readerDownloadBtn.disabled = true;
     const prevLabel = downloadBtnText.textContent;
     downloadBtnText.textContent = 'Downloading…';
+    readerDownloadBtnText.textContent = 'Downloading…';
     try {
         await downloadFileWithPOST(apiBaseURL + '/translate/download', {translate_id: translateID}, 'translated.docx');
         showToast('Download ready', 'success', 2000);
@@ -1004,7 +1213,9 @@ async function downloadDocument() {
         showToast('Download failed: ' + (e.message || e), 'error');
     } finally {
         downloadBtn.disabled = false;
+        readerDownloadBtn.disabled = false;
         downloadBtnText.textContent = prevLabel || 'Download';
+        readerDownloadBtnText.textContent = prevLabel || 'Download';
     }
 }
 
@@ -1083,6 +1294,86 @@ document.addEventListener('keydown', (e) => {
     if (isEditable) {
         e.preventDefault();
         target.select();
+    }
+});
+
+openReaderBtn.addEventListener('click', () => openReader(Math.min(readerIndex, chapters.length - 1)));
+
+readerBackBtn.addEventListener('click', closeReader);
+readerPrevBtn.addEventListener('click', () => goReader(readerIndex - 1));
+readerNextBtn.addEventListener('click', () => goReader(readerIndex + 1));
+readerChapterSelect.addEventListener('change', (e) => goReader(Number(e.target.value)));
+readerViewButtons.forEach(btn => {
+    btn.addEventListener('click', () => setReaderView(btn.dataset.view));
+});
+
+function changeReaderSize(delta) {
+    readerSize = Math.max(12, Math.min(24, readerSize + delta));
+    applyReaderSize();
+    try { localStorage.setItem('translate-ai.readerSize', String(readerSize)); } catch (e) { /* ignore */ }
+}
+readerFontDown.addEventListener('click', () => changeReaderSize(-1));
+readerFontUp.addEventListener('click', () => changeReaderSize(1));
+
+// Paragraph hover linking and proportional scroll sync between the two panes
+(() => {
+    const highlight = (e) => {
+        if (readerView !== 'both') return;
+        const p = e.target && e.target.closest ? e.target.closest('p[data-p]') : null;
+        readerEl.querySelectorAll('p.hl').forEach(el => el.classList.remove('hl'));
+        if (!p) return;
+        readerEl.querySelectorAll(`p[data-p="${p.dataset.p}"]`).forEach(el => el.classList.add('hl'));
+    };
+    readerSource.addEventListener('mouseover', highlight);
+    readerTarget.addEventListener('mouseover', highlight);
+    let lock = false;
+    const sync = (from, to) => () => {
+        if (lock || readerView !== 'both') return;
+        lock = true;
+        const maxFrom = from.scrollHeight - from.clientHeight;
+        const maxTo = to.scrollHeight - to.clientHeight;
+        if (maxFrom > 0 && maxTo > 0) {
+            to.scrollTop = (from.scrollTop / maxFrom) * maxTo;
+        }
+        requestAnimationFrame(() => { lock = false; });
+    };
+    readerSource.addEventListener('scroll', sync(readerSource, readerTarget));
+    readerTarget.addEventListener('scroll', sync(readerTarget, readerSource));
+})();
+readerCopyBtn.addEventListener('click', async () => {
+    const chapter = chapters[readerIndex];
+    if (!chapter || !chapter.translated_text) return;
+    try {
+        await copyText(chapter.translated_text);
+        const prev = readerCopyBtn.textContent;
+        readerCopyBtn.textContent = 'Copied';
+        showToast('Chapter copied', 'success', 1600);
+        setTimeout(() => {
+            if (readerCopyBtn.textContent === 'Copied') readerCopyBtn.textContent = prev;
+        }, 1200);
+    } catch (e) {
+        showToast('Copy failed: ' + (e.message || e), 'error');
+    }
+});
+readerRegenBtn.addEventListener('click', () => reTranslateDocument(readerIndex));
+readerDownloadBtn.addEventListener('click', downloadDocument);
+
+document.addEventListener('keydown', (e) => {
+    if (!readerOpen || !configModal.hidden) return;
+    const tag = e.target && e.target.tagName;
+    if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA') {
+        if (e.key === 'Escape') closeReader();
+        return;
+    }
+    if (e.key === 'ArrowLeft' || e.key === 'k' || e.key === 'K') {
+        e.preventDefault();
+        goReader(readerIndex - 1);
+    } else if (e.key === 'ArrowRight' || e.key === 'j' || e.key === 'J') {
+        e.preventDefault();
+        goReader(readerIndex + 1);
+    } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closeReader();
     }
 });
 
@@ -1302,6 +1593,20 @@ document.addEventListener('keydown', (e) => {
         configBtn.focus();
     }
 });
+
+const resultPaneEl = document.querySelector('.result-pane');
+if (resultPaneEl) {
+    const updatePaneDensity = (width) => {
+        resultPaneEl.classList.toggle('compact-head', width < 560);
+    };
+    if ('ResizeObserver' in window) {
+        new ResizeObserver(entries => {
+            for (const entry of entries) updatePaneDensity(entry.contentRect.width);
+        }).observe(resultPaneEl);
+    } else {
+        updatePaneDensity(resultPaneEl.getBoundingClientRect().width);
+    }
+}
 
 const isMacPlatform = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
 document.getElementById('modKey').textContent = isMacPlatform ? '⌘' : 'Ctrl';
